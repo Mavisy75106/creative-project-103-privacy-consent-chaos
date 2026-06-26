@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy Consent Chaos Simulator</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0a0f;--panel:#111118;--border:#1a1a24;
+  --amber:#e8a849;--amber-dim:#8a6a29;--green:#4ade80;--red:#f87171;
+  --cyan:#22d3ee;--purple:#a78bfa;--text:#e2e2e8;--text-dim:#7a7a8a;
+}
+@font-face{font-family:'Mono';src:local('JetBrains Mono'),local('Fira Code'),local('monospace')}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'Inter','Segoe UI',system-ui,sans-serif;
+  overflow:hidden;height:100vh;width:100vw;
+}
+#app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+header{
+  padding:12px 24px;background:var(--panel);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;z-index:10;
+}
+header h1{font-size:16px;font-weight:700;letter-spacing:-0.02em;display:flex;align-items:center;gap:8px}
+header h1 .stamp{
+  font-size:10px;padding:3px 8px;background:var(--amber);color:#000;
+  font-weight:800;letter-spacing:0.1em;text-transform:uppercase;transform:rotate(-2deg);
+  border-radius:2px;
+}
+.header-stats{display:flex;gap:16px;font-size:12px;color:var(--text-dim)}
+.header-stats span{display:flex;align-items:center;gap:4px}
+.header-stats .val{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+
+main{display:flex;flex:1;overflow:hidden}
+
+#canvas-wrap{flex:1;position:relative;background:var(--bg);overflow:hidden}
+#main-canvas{width:100%;height:100%;display:block}
+
+#sidebar{
+  width:320px;background:var(--panel);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow-y:auto;flex-shrink:0;
+}
+.sidebar-section{padding:16px;border-bottom:1px solid var(--border)}
+.sidebar-section h3{
+  font-size:10px;text-transform:uppercase;letter-spacing:0.12em;
+  color:var(--text-dim);margin-bottom:10px;font-weight:700;
+}
+
+#consent-fatigue{margin-bottom:8px}
+.fatigue-bar{
+  height:6px;background:#1a1a24;border-radius:3px;overflow:hidden;
+}
+.fatigue-fill{
+  height:100%;border-radius:3px;transition:width 0.3s ease,background 0.3s ease;
+}
+.fatigue-label{
+  display:flex;justify-content:space-between;font-size:11px;margin-top:4px;
+  color:var(--text-dim);
+}
+
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat-card{
+  background:#0d0d14;border:1px solid var(--border);border-radius:6px;padding:10px;
+}
+.stat-card .stat-val{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat-card .stat-label{font-size:10px;color:var(--text-dim);margin-top:2px;text-transform:uppercase;letter-spacing:0.08em}
+
+#permission-radar-wrap{position:relative;height:140px;display:flex;align-items:center;justify-content:center}
+#radar-canvas{width:140px;height:140px}
+
+#log{flex:1;min-height:80px;display:flex;flex-direction:column}
+#log-entries{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:4px;max-height:200px}
+.log-entry{
+  font-size:11px;padding:6px 8px;border-radius:4px;
+  border-left:3px solid var(--text-dim);background:#0d0d14;
+  font-family:'JetBrains Mono','Fira Code',monospace;line-height:1.4;
+}
+.log-entry.accept{border-left-color:var(--green)}
+.log-entry.decline{border-left-color:var(--red)}
+.log-entry.info{border-left-color:var(--cyan)}
+
+#controls{padding:16px;display:flex;flex-direction:column;gap:8px}
+.btn{
+  padding:10px 16px;border:1px solid var(--border);border-radius:6px;
+  background:var(--panel);color:var(--text);font-size:12px;font-weight:600;
+  cursor:pointer;transition:all 0.2s;text-align:center;font-family:inherit;
+}
+.btn:hover{border-color:var(--amber);color:var(--amber)}
+.btn.primary{background:var(--amber);color:#000;border-color:var(--amber)}
+.btn.primary:hover{opacity:0.85}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn.danger:hover{background:var(--red);color:#000}
+
+#site-selector{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px;flex-shrink:0}
+.site-chip{
+  padding:6px 10px;background:#0d0d14;border:1px solid var(--border);
+  border-radius:20px;font-size:11px;color:var(--text-dim);
+  cursor:pointer;transition:all 0.2s;user-select:none;
+}
+.site-chip:hover{border-color:var(--amber);color:var(--amber)}
+.site-chip.active{border-color:var(--amber);color:var(--amber);background:#1a1a10}
+
+#simulation-overlay{
+  position:absolute;top:16px;left:16px;background:rgba(10,10,15,0.9);
+  border:1px solid var(--border);border-radius:8px;padding:12px 16px;
+  backdrop-filter:blur(8px);z-index:5;
+}
+#sim-status{font-size:11px;color:var(--text-dim);margin-bottom:6px}
+#current-website{font-size:14px;font-weight:700;color:var(--amber);margin-bottom:8px}
+#perm-demand{display:flex;flex-direction:column;gap:4px}
+.perm-row{display:flex;align-items:center;gap:8px;font-size:11px}
+.perm-icon{width:20px;height:20px;display:flex;align-items:center;justify-content:center;border-radius:4px;font-size:12px}
+.perm-icon.req{background:#1a1a10;color:var(--amber)}
+.perm-icon.ok{background:#0a1a0a;color:var(--green)}
+.perm-icon.deny{background:#1a0a0a;color:var(--red)}
+.perm-action{
+  padding:2px 8px;border-radius:3px;font-size:10px;font-weight:700;
+  cursor:pointer;transition:all 0.15s;border:none;font-family:inherit;
+}
+.perm-action.accept{background:var(--green);color:#000}
+.perm-action.decline{background:var(--red);color:#000}
+
+#mode-tabs{display:flex;gap:4px;padding:8px 16px;border-bottom:1px solid var(--border);flex-shrink:0}
+.mode-tab{
+  padding:6px 12px;border-radius:4px;font-size:11px;font-weight:600;
+  background:transparent;color:var(--text-dim);cursor:pointer;
+  border:1px solid transparent;transition:all 0.15s;font-family:inherit;
+}
+.mode-tab:hover{color:var(--text)}
+.mode-tab.active{color:var(--amber);border-color:var(--amber-dim);background:#1a1a10}
+
+#scenario-text{
+  padding:12px 16px;background:#0d0d14;border-radius:6px;font-size:12px;
+  line-height:1.5;color:var(--text-dim);border-left:3px solid var(--amber);
+  margin-bottom:12px;
+}
+
+.crt-lines{
+  position:fixed;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>📋 Privacy Consent Chaos <span class="stamp">SIM</span></h1>
+    <div class="header-stats">
+      <span>Speed <span class="val" id="speed-val">1x</span></span>
+      <span>Day <span class="val" id="day-val">1</span></span>
+    </div>
+  </header>
+  <div id="mode-tabs">
+    <button class="mode-tab active" data-mode="flow">Flow</button>
+    <button class="mode-tab" data-mode="radar">Radar</button>
+    <button class="mode-tab" data-mode="heatmap">Heatmap</button>
+    <button class="mode-tab" data-mode="timeline">Timeline</button>
+  </div>
+  <main>
+    <div id="canvas-wrap">
+      <canvas id="main-canvas"></canvas>
+      <div id="simulation-overlay">
+        <div id="sim-status">Press START to begin simulation</div>
+        <div id="current-website">—</div>
+        <div id="perm-demand"></div>
+      </div>
+    </div>
+    <div id="sidebar">
+      <div class="sidebar-section">
+        <div id="scenario-text">
+          Websites are border checkpoints. Each one demands cookies, permissions, and tracking pixels. 
+          Watch consent fatigue accumulate as users navigate the modern web.
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <h3>Consent Fatigue</h3>
+        <div id="consent-fatigue">
+          <div class="fatigue-bar"><div class="fatigue-fill" id="fatigue-fill" style="width:0%;background:var(--green)"></div></div>
+          <div class="fatigue-label"><span>Wary</span><span id="fatigue-pct">0%</span><span>Exhausted</span></div>
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <h3>Dashboard</h3>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-val" id="stat-sites">0</div><div class="stat-label">Sites Visited</div></div>
+          <div class="stat-card"><div class="stat-val" id="stat-cookies">0</div><div class="stat-label">Cookies Set</div></div>
+          <div class="stat-card"><div class="stat-val" id="stat-tracked">0</div><div class="stat-label">Data Points</div></div>
+          <div class="stat-card"><div class="stat-val" id="stat-declined">0</div><div class="stat-label">Declined</div></div>
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <h3>Permission Distribution</h3>
+        <div id="permission-radar-wrap"><canvas id="radar-canvas" width="140" height="140"></canvas></div>
+      </div>
+      <div class="sidebar-section" style="flex:1;min-height:0">
+        <h3>Consent Log</h3>
+        <div id="log-entries"></div>
+      </div>
+      <div id="controls">
+        <button class="btn primary" id="btn-start">▶ Start Simulation</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn" id="btn-speed">⏩ Speed: 1x</button>
+          <button class="btn danger" id="btn-reset">↺ Reset</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="crt-lines"></div>
+
+<script>
+// ============================================================
+// Privacy Consent Chaos Simulator
+// Website checkpoints demand cookies, permissions, and tracking
+// ============================================================
+
+const SITES = [
+  { name:'NewsPulse', icon:'📰', type:'news', cookies:['analytics','ads','social'], perms:['location','camera'], desc:'Breaking news with 847 trackers' },
+  { name:'ShopEase', icon:'🛒', type:'ecommerce', cookies:['cart','wishlist','retarget'], perms:['camera','microphone','storage'], desc:'One-click checkout, thousand cookies' },
+  { name:'SocialHub', icon:'💬', type:'social', cookies:['session','activity','graph'], perms:['location','contacts','photos'], desc:'Connect and be tracked' },
+  { name:'BankSecure', icon:'🏦', type:'finance', cookies:['auth','fraud','prefs'], perms:['camera','fingerprint'], desc:'Bank-grade security, bank-grade surveillance' },
+  { name:'FoodRush', icon:'🍔', type:'food', cookies:['order','prefs','loyalty'], perms:['location','notifications'], desc:'Your order is your data' },
+  { name:'FitTrack', icon:'🏃', type:'fitness', cookies:['workout','nutrition','sleep'], perms:['location','health','camera'], desc:'Every step tracked' },
+  { name:'WeatherNow', icon:'🌤', type:'utility', cookies:['location','prefs'], perms:['location'], desc:'Just weather... right?' },
+  { name:'MusicWave', icon:'🎵', type:'media', cookies:['playlist','mood','social'], perms:['microphone','location'], desc:'Your taste, sold' },
+  { name:'GameVerse', icon:'🎮', type:'gaming', cookies:['profile','progress','stats'], perms:['camera','microphone','storage'], desc:'Free-to-play, expensive-to-watch' },
+  { name:'TravelBuddy', icon:'✈️', type:'travel', cookies:['search','prefs','location'], perms:['location','camera','contacts'], desc:'Your vacation, your data' },
+  { name:'HealthPlus', icon:'🏥', type:'health', cookies:['symptoms','prefs','history'], perms:['location','camera','health'], desc:'Your body, digitized' },
+  { name:'NewsDaily', icon:'📰', type:'news', cookies:['analytics','ads','social'], perms:['location','notifications'], desc:'Free articles, paid attention' },
+];
+
+const PERM_TYPES = ['location','camera','microphone','storage','contacts','photos','health','notifications','fingerprint','clipboard','bluetooth','network'];
+const PERM_ICONS = {
+  location:'📍',camera:'📷',microphone:'🎤',storage:'💾',contacts:'👥',
+  photos:'🖼',health:'❤️',notifications:'🔔',fingerprint:'👆',clipboard:'📋',bluetooth:'📡',network:'🌐'
+};
+
+const WEBSITE_COLORS = {
+  news:'#e8a849',ecommerce:'#4ade80',social:'#a78bfa',finance:'#22d3ee',
+  food:'#fb923c',fitness:'#f472b6',utility:'#94a3b8',media:'#c084fc',
+  gaming:'#34d399',travel:'#60a5fa',health:'#f87171'
+};
+
+const SITE_SCENARIOS = {
+  news:'The news site loads instantly — but 47 tracking pixels fire before you see the headline.',
+  ecommerce:'One product page. Three cookie banners. Eighty cookies set before you click anything.',
+  social:'Your activity on Site A tells Site B exactly what to show you next.',
+  finance:'The bank that never sleeps watches everything you do.',
+  food:'Your lunch order, your delivery route, your favorite restaurants — all sold.',
+  fitness:'10,000 steps tracked, 10,000 data points generated.',
+  utility:'A weather app that knows which window faces north in your apartment.',
+  media:'It knows you prefer acoustic covers before you even search.',
+  gaming:'Free to play. $50/hour to watch.',
+  travel:'Three searches for flights to Tokyo. Now every ad is a luggage bag.',
+  health:'Your symptoms, your location, your heart rate — in one profile.',
+};
+
+// State
+let state = {
+  running: false,
+  mode: 'flow',
+  day: 0,
+  sitesVisited: 0,
+  cookiesSet: 0,
+  dataPoints: 0,
+  declined: 0,
+  fatigue: 0,
+  speed: 1,
+  time: 0,
+  particles: [],
+  flowNodes: [],
+  radarData: {},
+  heatmapData: [],
+  timelineEvents: [],
+  currentSiteIndex: -1,
+  currentPerms: [],
+  permDecisions: [],
+  animFrame: null,
+  lastTick: 0,
+};
+
+// Canvas setup
+const canvas = document.getElementById('main-canvas');
+const ctx = canvas.getContext('2d');
+const radarCanvas = document.getElementById('radar-canvas');
+const radarCtx = radarCanvas.getContext('2d');
+
+function resizeCanvas() {
+  const wrap = document.getElementById('canvas-wrap');
+  canvas.width = wrap.clientWidth * devicePixelRatio;
+  canvas.height = wrap.clientHeight * devicePixelRatio;
+  canvas.style.width = wrap.clientWidth + 'px';
+  canvas.style.height = wrap.clientHeight + 'px';
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+// PRNG
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+}
+
+const rng = mulberry32(42);
+
+// Seeded site selection for simulation
+let simRng = mulberry32(Date.now());
+function seededSite() {
+  return SITES[Math.floor(simRng() * SITES.length)];
+}
+
+// Particles
+function createParticle(x, y, color, type) {
+  return {
+    x, y, color, type,
+    vx: (rng() - 0.5) * 2,
+    vy: (rng() - 0.5) * 2,
+    life: 1,
+    size: rng() * 3 + 1,
+  };
+}
+
+function createFlowParticle(sx, sy, tx, ty, color) {
+  const dx = tx - sx, dy = ty - sy;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+  const speed = 0.01 + rng() * 0.01;
+  return {
+    sx, sy, tx, ty, dx, dy, dist,
+    t: 0, speed, color,
+    size: 2, life: 1,
+  };
+}
+
+// Simulation tick
+function simTick() {
+  if (!state.running) return;
+  
+  // Advance day every 60 ticks
+  state.day = Math.floor(state.time / 60) + 1;
+  
+  // Visit new site every 120 ticks
+  if (state.time % 120 === 0) {
+    const site = seededSite();
+    state.currentSiteIndex = SITES.indexOf(site);
+    state.currentPerms = site.perms.map(p => ({
+      type: p,
+      decided: false,
+      accepted: false,
+    }));
+    state.permDecisions = [];
+    
+    state.sitesVisited++;
+    state.fatigue = Math.min(100, state.fatigue + rng() * 8 + 3);
+    
+    // Create flow particles from site to data center
+    const W = canvas.width / devicePixelRatio;
+    const H = canvas.height / devicePixelRatio;
+    const cx = W * 0.5, cy = H * 0.35;
+    const dx = W * 0.85, dy = H * 0.85;
+    
+    for (let i = 0; i < 5; i++) {
+      state.particles.push(createFlowParticle(cx, cy, dx, dy, WEBSITE_COLORS[site.type]));
+    }
+    
+    // Random cookie count
+    const cookieCount = Math.floor(rng() * 30) + 5;
+    state.cookiesSet += cookieCount;
+    const dataPts = Math.floor(rng() * 50) + 10;
+    state.dataPoints += dataPts;
+    
+    // Timeline event
+    state.timelineEvents.push({
+      day: state.day,
+      site: site.name,
+      cookies: cookieCount,
+      data: dataPts,
+      time: performance.now(),
+    });
+    
+    // Limit timeline events
+    if (state.timelineEvents.length > 50) state.timelineEvents.shift();
+    
+    updateOverlay(site);
+    updateStats();
+  }
+  
+  // Process permission decisions randomly
+  if (state.time % 30 === 0 && state.currentPerms.length > 0) {
+    const idx = Math.floor(rng() * state.currentPerms.filter(p => !p.decided).length);
+    const undecided = state.currentPerms.filter(p => !p.decided);
+    if (undecided.length > 0) {
+      const perm = undecided[Math.min(idx, undecided.length - 1)];
+      perm.decided = true;
+      perm.accepted = rng() > 0.35; // 65% acceptance rate
+      state.declined += perm.accepted ? 0 : 1;
+      state.permDecisions.push(perm);
+      addLogEntry(perm);
+    }
+  }
+  
+  // Slowly reduce fatigue
+  if (state.time % 200 === 0 && state.fatigue > 0) {
+    state.fatigue = Math.max(0, state.fatigue - 2);
+  }
+}
+
+function updateOverlay(site) {
+  const overlay = document.getElementById('sim-status');
+  const current = document.getElementById('current-website');
+  const demand = document.getElementById('perm-demand');
+  
+  overlay.textContent = `Day ${state.day} — Simulation Active`;
+  overlay.style.color = '#4ade80';
+  current.textContent = `${site.icon} ${site.name}`;
+  current.style.color = WEBSITE_COLORS[site.type];
+  
+  let html = `<div style="font-size:10px;color:var(--text-dim);margin-bottom:4px">${site.desc}</div>`;
+  
+  state.currentPerms.forEach(p => {
+    let cls = 'req';
+    let actionHtml = '';
+    if (p.decided) {
+      cls = p.accepted ? 'ok' : 'deny';
+      actionHtml = `<span class="perm-action ${p.accepted?'accept':'decline'}">${p.accepted?'✓ ACCEPT':'✗ DECLINE'}</span>`;
+    } else {
+      actionHtml = `<span style="font-size:10px;color:var(--amber)">⏳ PENDING</span>`;
+    }
+    html += `<div class="perm-row">
+      <span class="perm-icon ${cls}">${PERM_ICONS[p.type]||'📊'}</span>
+      <span style="flex:1;font-size:11px">${p.type}</span>
+      ${actionHtml}
+    </div>`;
+  });
+  
+  demand.innerHTML = html;
+}
+
+function updateStats() {
+  document.getElementById('stat-sites').textContent = state.sitesVisited;
+  document.getElementById('stat-cookies').textContent = state.cookiesSet.toLocaleString();
+  document.getElementById('stat-tracked').textContent = state.dataPoints.toLocaleString();
+  document.getElementById('stat-declined').textContent = state.declined;
+  document.getElementById('fatigue-fill').style.width = state.fatigue + '%';
+  document.getElementById('fatigue-fill').style.background = 
+    state.fatigue < 30 ? 'var(--green)' : state.fatigue < 60 ? 'var(--amber)' : 'var(--red)';
+  document.getElementById('fatigue-pct').textContent = Math.round(state.fatigue) + '%';
+  document.getElementById('day-val').textContent = state.day;
+}
+
+function addLogEntry(perm) {
+  const container = document.getElementById('log-entries');
+  const entry = document.createElement('div');
+  entry.className = `log-entry ${perm.accepted ? 'accept' : 'decline'}`;
+  const icon = PERM_ICONS[perm.type] || '📊';
+  entry.textContent = `${perm.accepted?'✅':'❌'} ${icon} ${perm.type} — ${perm.accepted?'Accepted':'Declined'}`;
+  container.insertBefore(entry, container.firstChild);
+  
+  // Limit entries
+  while (container.children.length > 30) {
+    container.removeChild(container.lastChild);
+  }
+}
+
+// Drawing functions
+function drawFlowMode(w, h, time) {
+  const cx = w * 0.5, cy = h * 0.4;
+  const sites = SITES.slice(0, 6);
+  const siteRadius = Math.min(w, h) * 0.25;
+  
+  // Draw site nodes in a ring
+  sites.forEach((site, i) => {
+    const angle = (i / sites.length) * Math.PI * 2 - Math.PI / 2;
+    const x = cx + Math.cos(angle) * siteRadius;
+    const y = cy + Math.sin(angle) * siteRadius;
+    
+    // Node glow
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, 40);
+    const baseColor = WEBSITE_COLORS[site.type];
+    glow.addColorStop(0, baseColor + '30');
+    glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 40, y - 40, 80, 80);
+    
+    // Node circle
+    ctx.beginPath();
+    ctx.arc(x, y, 22, 0, Math.PI * 2);
+    ctx.fillStyle = '#0d0d14';
+    ctx.fill();
+    ctx.strokeStyle = baseColor;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    
+    // Icon
+    ctx.font = '18px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(site.icon, x, y);
+    
+    // Name
+    ctx.font = '10px sans-serif';
+    ctx.fillStyle = '#7a7a8a';
+    ctx.fillText(site.name, x, y + 35);
+    
+    // Cookie count badge
+    if (state.sitesVisited > 0) {
+      const count = Math.floor(rng() * 30) + 5;
+      ctx.font = 'bold 9px monospace';
+      ctx.fillStyle = '#e8a849';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${count} cookies`, x + 22, y - 15);
+    }
+  });
+  
+  // Central data hub
+  const hubPulse = Math.sin(time * 0.02) * 0.3 + 0.7;
+  const hubGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 50);
+  hubGrad.addColorStop(0, `rgba(232,168,73,${0.4 * hubPulse})`);
+  hubGrad.addColorStop(0.5, 'rgba(232,168,73,0.1)');
+  hubGrad.addColorStop(1, 'transparent');
+  ctx.fillStyle = hubGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 50, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Hub icon
+  ctx.font = '24px serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('🏛', cx, cy);
+  ctx.font = '9px sans-serif';
+  ctx.fillStyle = '#e8a849';
+  ctx.fillText('DATA HUB', cx, cy + 25);
+  
+  // Connection lines
+  sites.forEach((site, i) => {
+    const angle = (i / sites.length) * Math.PI * 2 - Math.PI / 2;
+    const sx = cx + Math.cos(angle) * siteRadius;
+    const sy = cy + Math.sin(angle) * siteRadius;
+    
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(cx, cy);
+    ctx.strokeStyle = WEBSITE_COLORS[site.type] + '20';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+  
+  // Flow particles
+  state.particles.forEach(p => {
+    if (p.type === 'flow') {
+      const progress = p.t;
+      const x = p.sx + p.dx * progress;
+      const y = p.sy + p.dy * progress;
+      
+      // Trail
+      ctx.beginPath();
+      ctx.arc(x, y, p.size * 2, 0, Math.PI * 2);
+      ctx.fillStyle = p.color + '40';
+      ctx.fill();
+      
+      // Core
+      ctx.beginPath();
+      ctx.arc(x, y, p.size, 0, Math.PI * 2);
+      ctx.fillStyle = p.color;
+      ctx.fill();
+    }
+  });
+  
+  // Floating cookies (decorative)
+  for (let i = 0; i < 40; i++) {
+    const t = time * 0.005 + i * 0.7;
+    const x = (Math.sin(t * 0.3 + i) * 0.5 + 0.5) * w;
+    const y = (Math.cos(t * 0.2 + i * 1.3) * 0.5 + 0.5) * h;
+    const size = 2 + Math.sin(t * 2 + i) * 1;
+    const alpha = 0.15 + Math.sin(t * 3 + i * 2) * 0.1;
+    
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(232,168,73,${alpha})`;
+    ctx.fill();
+  }
+  
+  // Fatigue overlay effect
+  if (state.fatigue > 50) {
+    const fatigueAlpha = (state.fatigue - 50) / 200;
+    ctx.fillStyle = `rgba(248,113,113,${fatigueAlpha})`;
+    ctx.fillRect(0, 0, w, h);
+    
+    // Vignette
+    const vigGrad = ctx.createRadialGradient(cx, cy, w * 0.3, cx, cy, w * 0.7);
+    vigGrad.addColorStop(0, 'transparent');
+    vigGrad.addColorStop(1, `rgba(10,10,15,${fatigueAlpha * 2})`);
+    ctx.fillStyle = vigGrad;
+    ctx.fillRect(0, 0, w, h);
+  }
+}
+
+function drawRadarMode(w, h, time) {
+  const cx = w / 2, cy = h * 0.45;
+  const maxR = Math.min(w, h) * 0.3;
+  
+  // Radar background circles
+  for (let ring = 1; ring <= 4; ring++) {
+    const r = maxR * ring / 4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = '#1a1a24';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  
+  // Axes for each permission type
+  const activePerms = ['location','camera','microphone','storage','contacts','health','notifications','fingerprint'];
+  const angles = activePerms.map((_, i) => (i / activePerms.length) * Math.PI * 2 - Math.PI / 2);
+  
+  activePerms.forEach((perm, i) => {
+    const angle = angles[i];
+    const x2 = cx + Math.cos(angle) * maxR;
+    const y2 = cy + Math.sin(angle) * maxR;
+    
+    // Axis line
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(x2, y2);
+    ctx.strokeStyle = '#1a1a24';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    
+    // Label
+    const labelX = cx + Math.cos(angle) * (maxR + 18);
+    const labelY = cy + Math.sin(angle) * (maxR + 18);
+    ctx.font = '9px sans-serif';
+    ctx.fillStyle = '#7a7a8a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(PERM_ICONS[perm] + perm, labelX, labelY);
+  });
+  
+  // Data polygon
+  if (state.sitesVisited > 0) {
+    const values = activePerms.map((_, i) => {
+      const base = Math.sin(time * 0.01 + i * 0.8) * 0.2 + 0.5;
+      const fatigueFactor = state.fatigue / 100;
+      return Math.min(1, base * (1 - fatigueFactor * 0.4) + Math.random() * 0.1);
+    });
+    
+    // Filled polygon
+    ctx.beginPath();
+    values.forEach((v, i) => {
+      const angle = angles[i];
+      const r = v * maxR;
+      const x = cx + Math.cos(angle) * r;
+      const y = cy + Math.sin(angle) * r;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(167,139,250,0.15)';
+    ctx.fill();
+    ctx.strokeStyle = '#a78bfa';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    
+    // Data points
+    values.forEach((v, i) => {
+      const angle = angles[i];
+      const r = v * maxR;
+      const x = cx + Math.cos(angle) * r;
+      const y = cy + Math.sin(angle) * r;
+      
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fillStyle = '#a78bfa';
+      ctx.fill();
+    });
+  }
+  
+  // Center hub
+  ctx.beginPath();
+  ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+  ctx.fillStyle = '#e8a849';
+  ctx.fill();
+  
+  // Title
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillStyle = '#e8a849';
+  ctx.textAlign = 'center';
+  ctx.fillText('PERMISSION DEMAND RADAR', cx, 20);
+  
+  // Description
+  ctx.font = '9px sans-serif';
+  ctx.fillStyle = '#7a7a8a';
+  ctx.fillText('Polygon shrinks as users decline more permissions', cx, h * 0.75);
+}
+
+function drawHeatmapMode(w, h, time) {
+  // Grid heatmap of sites x permissions
+  const sites = SITES.slice(0, 8);
+  const perms = ['cookies','location','camera','storage','tracking','ads'];
+  
+  const cellW = (w - 120) / perms.length;
+  const cellH = (h - 100) / sites.length;
+  const offsetX = 80;
+  const offsetY = 50;
+  
+  // Title
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillStyle = '#e8a849';
+  ctx.textAlign = 'center';
+  ctx.fillText('DATA COLLECTION HEATMAP', w / 2, 20);
+  
+  // Column headers
+  perms.forEach((perm, i) => {
+    ctx.font = '9px sans-serif';
+    ctx.fillStyle = '#7a7a8a';
+    ctx.textAlign = 'center';
+    ctx.fillText(perm, offsetX + cellW * i + cellW / 2, offsetY - 8);
+  });
+  
+  // Rows
+  sites.forEach((site, row) => {
+    ctx.font = '10px sans-serif';
+    ctx.fillStyle = '#7a7a8a';
+    ctx.textAlign = 'right';
+    ctx.fillText(site.name, offsetX - 10, offsetY + cellH * row + cellH / 2 + 4);
+    
+    perms.forEach((perm, col) => {
+      const intensity = Math.sin(time * 0.003 + row * 0.7 + col * 1.1) * 0.4 + 0.4;
+      const heat = Math.min(1, intensity * (state.sitesVisited > 0 ? 1 : 0.1));
+      const r = Math.floor(232 * heat);
+      const g = Math.floor(168 * heat * (1 - heat));
+      const b = Math.floor(73 * (1 - heat));
+      
+      ctx.fillStyle = `rgba(${r},${g},${b},${0.3 + heat * 0.7})`;
+      ctx.fillRect(offsetX + cellW * col + 2, offsetY + cellH * row + 2, cellW - 4, cellH - 4);
+    });
+  });
+  
+  // Legend
+  ctx.font = '9px sans-serif';
+  ctx.fillStyle = '#7a7a8a';
+  ctx.textAlign = 'left';
+  ctx.fillText('Low', offsetX, h - 10);
+  
+  const legendGrad = ctx.createLinearGradient(offsetX, 0, offsetX + 100, 0);
+  legendGrad.addColorStop(0, 'rgba(74,222,128,0.8)');
+  legendGrad.addColorStop(0.5, 'rgba(232,168,73,0.8)');
+  legendGrad.addColorStop(1, 'rgba(248,113,113,0.8)');
+  ctx.fillStyle = legendGrad;
+  ctx.fillRect(offsetX, h - 8, 100, 4);
+  
+  ctx.fillStyle = '#7a7a8a';
+  ctx.fillText('High', offsetX + 105, h - 5);
+}
+
+function drawTimelineMode(w, h, time) {
+  if (state.timelineEvents.length === 0) {
+    ctx.font = '14px sans-serif';
+    ctx.fillStyle = '#7a7a8a';
+    ctx.textAlign = 'center';
+    ctx.fillText('No events yet. Start the simulation.', w / 2, h / 2);
+    return;
+  }
+  
+  ctx.font = 'bold 11px sans-serif';
+  ctx.fillStyle = '#e8a849';
+  ctx.textAlign = 'center';
+  ctx.fillText('CONSENT TIMELINE', w / 2, 20);
+  
+  const events = state.timelineEvents.slice(-15);
+  const maxH = h - 80;
+  const startY = 50;
+  const eventSpacing = maxH / Math.max(1, events.length);
+  
+  // Draw timeline
+  ctx.beginPath();
+  ctx.moveTo(30, startY);
+  ctx.lineTo(30, startY + maxH);
+  ctx.strokeStyle = '#1a1a24';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  
+  events.forEach((ev, i) => {
+    const y = startY + (i / Math.max(1, events.length)) * maxH;
+    const barWidth = Math.min(200, ev.data * 0.3);
+    const color = WEBSITE_COLORS[SITES.find(s => s.name === ev.site)?.type || 'news'] || '#e8a849';
+    
+    // Event dot
+    ctx.beginPath();
+    ctx.arc(30, y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    
+    // Data bar
+    ctx.fillStyle = color + '60';
+    ctx.fillRect(40, y - 6, barWidth, 12);
+    
+    // Label
+    ctx.font = '10px monospace';
+    ctx.fillStyle = '#e2e2e8';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${ev.site} (${ev.cookies} cookies)`, 40 + barWidth + 8, y + 4);
+    
+    // Data points
+    ctx.font = '9px monospace';
+    ctx.fillStyle = '#7a7a8a';
+    ctx.fillText(`+${ev.data} data`, 40 + barWidth + 8, y + 16);
+  });
+  
+  // Day labels
+  ctx.font = '9px monospace';
+  ctx.fillStyle = '#4a4a5a';
+  ctx.textAlign = 'right';
+  for (let d = 1; d <= state.day; d += Math.max(1, Math.floor(state.day / 5))) {
+    const y = startY + (d / state.day) * maxH;
+    ctx.fillText(`Day ${d}`, 25, y + 3);
+  }
+}
+
+// Radar canvas update
+function updateRadar() {
+  const rc = radarCtx;
+  const rw = 140, rh = 140;
+  rc.clearRect(0, 0, rw, rh);
+  
+  const cx = rw / 2, cy = rh / 2, maxR = 55;
+  
+  // Background circles
+  for (let ring = 1; ring <= 3; ring++) {
+    const r = maxR * ring / 3;
+    rc.beginPath();
+    rc.arc(cx, cy, r, 0, Math.PI * 2);
+    rc.strokeStyle = '#1a1a24';
+    rc.lineWidth = 0.5;
+    rc.stroke();
+  }
+  
+  const active = ['location','camera','storage','tracking','ads','notifications'];
+  const n = active.length;
+  
+  // Data
+  const vals = active.map((_, i) => {
+    if (state.sitesVisited === 0) return 0.1;
+    return Math.min(1, Math.sin(state.time * 0.01 + i * 0.9) * 0.3 + 0.5);
+  });
+  
+  // Polygon
+  rc.beginPath();
+  vals.forEach((v, i) => {
+    const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
+    const r = v * maxR;
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r;
+    i === 0 ? rc.moveTo(x, y) : rc.lineTo(x, y);
+  });
+  rc.closePath();
+  rc.fillStyle = 'rgba(232,168,73,0.15)';
+  rc.fill();
+  rc.strokeStyle = '#e8a849';
+  rc.lineWidth = 1.5;
+  rc.stroke();
+  
+  // Sweep animation
+  const sweepAngle = (state.time * 0.02) % (Math.PI * 2);
+  rc.beginPath();
+  rc.moveTo(cx, cy);
+  rc.lineTo(cx + Math.cos(sweepAngle) * maxR, cy + Math.sin(sweepAngle) * maxR);
+  rc.strokeStyle = '#e8a84940';
+  rc.lineWidth = 2;
+  rc.stroke();
+}
+
+// Main render
+function render(timestamp) {
+  const w = canvas.width / devicePixelRatio;
+  const h = canvas.height / devicePixelRatio;
+  const t = timestamp || 0;
+  
+  ctx.clearRect(0, 0, w, h);
+  
+  // Background grid
+  ctx.strokeStyle = '#0d0d14';
+  ctx.lineWidth = 0.5;
+  const gridSize = 40;
+  for (let x = 0; x < w; x += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = 0; y < h; y += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+  
+  // Mode-specific rendering
+  switch (state.mode) {
+    case 'flow': drawFlowMode(w, h, t); break;
+    case 'radar': drawRadarMode(w, h, t); break;
+    case 'heatmap': drawHeatmapMode(w, h, t); break;
+    case 'timeline': drawTimelineMode(w, h, t); break;
+  }
+  
+  updateRadar();
+}
+
+// Animation loop
+function animate(timestamp) {
+  state.time += state.speed * 0.5;
+  simTick();
+  render(timestamp);
+  state.animFrame = requestAnimationFrame(animate);
+}
+
+// Controls
+document.getElementById('btn-start').addEventListener('click', () => {
+  if (!state.running) {
+    state.running = true;
+    document.getElementById('btn-start').textContent = '⏸ Pause Simulation';
+    document.getElementById('btn-start').classList.add('danger');
+    document.getElementById('btn-start').classList.remove('primary');
+  } else {
+    state.running = false;
+    document.getElementById('btn-start').textContent = '▶ Resume';
+    document.getElementById('btn-start').classList.remove('danger');
+    document.getElementById('btn-start').classList.add('primary');
+  }
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  state.running = false;
+  state.time = 0;
+  state.day = 0;
+  state.sitesVisited = 0;
+  state.cookiesSet = 0;
+  state.dataPoints = 0;
+  state.declined = 0;
+  state.fatigue = 0;
+  state.particles = [];
+  state.timelineEvents = [];
+  state.currentPerms = [];
+  simRng = mulberry32(Date.now());
+  
+  document.getElementById('btn-start').textContent = '▶ Start Simulation';
+  document.getElementById('btn-start').classList.remove('danger');
+  document.getElementById('btn-start').classList.add('primary');
+  document.getElementById('sim-status').textContent = 'Press START to begin simulation';
+  document.getElementById('sim-status').style.color = 'var(--text-dim)';
+  document.getElementById('current-website').textContent = '—';
+  document.getElementById('perm-demand').innerHTML = '';
+  document.getElementById('log-entries').innerHTML = '';
+  document.getElementById('stat-sites').textContent = '0';
+  document.getElementById('stat-cookies').textContent = '0';
+  document.getElementById('stat-tracked').textContent = '0';
+  document.getElementById('stat-declined').textContent = '0';
+  document.getElementById('fatigue-fill').style.width = '0%';
+  document.getElementById('fatigue-pct').textContent = '0%';
+  document.getElementById('day-val').textContent = '1';
+});
+
+document.getElementById('btn-speed').addEventListener('click', () => {
+  const speeds = [1, 2, 4, 0.5];
+  const labels = ['1x', '2x', '4x', '0.5x'];
+  const idx = speeds.indexOf(state.speed);
+  const next = (idx + 1) % speeds.length;
+  state.speed = speeds[next];
+  document.getElementById('btn-speed').textContent = `⏩ Speed: ${labels[next]}`;
+  document.getElementById('speed-val').textContent = labels[next];
+});
+
+// Mode tabs
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    state.mode = tab.dataset.mode;
+  });
+});
+
+// Touch support for mode tabs on mobile
+let touchStartX = 0;
+canvas.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+}, { passive: true });
+
+canvas.addEventListener('touchmove', e => {
+  const dx = e.touches[0].clientX - touchStartX;
+  if (Math.abs(dx) > 60) {
+    const modes = ['flow', 'radar', 'heatmap', 'timeline'];
+    const idx = modes.indexOf(state.mode);
+    const dir = dx > 0 ? 1 : -1;
+    const newIdx = (idx + dir + modes.length) % modes.length;
+    state.mode = modes[newIdx];
+    document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+    document.querySelector(`[data-mode="${state.mode}"]`).classList.add('active');
+    touchStartX = e.touches[0].clientX;
+  }
+}, { passive: true });
+
+// Start animation loop
+requestAnimationFrame(animate);
+
+// Initial stats update
+updateStats();
+</script>
+</body>
+</html>
